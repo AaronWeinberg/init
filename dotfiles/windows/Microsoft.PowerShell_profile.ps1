@@ -81,7 +81,7 @@ Write-Host ">>> EMPTY RECYCLE BIN <<<"
 Clear-RecycleBin -Force -ErrorAction SilentlyContinue
 
 Write-Host ">>> UPDATE WINGET APPS <<<"
-winget upgrade --all --include-unknown
+winget upgrade --all
 
 # Check for Administrator privileges
 $isAdmin = ([Security.Principal.WindowsPrincipal] `
