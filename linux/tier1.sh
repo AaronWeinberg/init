@@ -416,6 +416,8 @@ install_protonvpn() {
 
       sudo dnf check-update --refresh || true
 
+      # Required by Proton VPN's split-tunneling daemon on Fedora
+      pkg_install clang-libs
       pkg_install proton-vpn-gnome-desktop
       ;;
   esac
