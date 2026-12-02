@@ -407,8 +407,15 @@ main() {
     configure_ssh
     disable_cloud_init_user_management
     schedule_default_user_removal
-    install_dotfiles
+  else
+    # Desktop and WSL installations should already have the primary user.
+    if ! id "$PRIMARY_USER" &>/dev/null; then
+      die "User '$PRIMARY_USER' does not exist. Create it before running Tier 0."
+    fi
   fi
+
+  # Install user dotfiles and development environment in every mode.
+  install_dotfiles
 
   log "Tier-0 complete ($DISTRO)"
 
@@ -423,3 +430,4 @@ main() {
 }
 
 main "$@"
+
