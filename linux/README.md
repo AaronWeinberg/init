@@ -46,11 +46,7 @@ Establish a consistent *user-level* environment with no system services or destr
 ### Run Tier 0
 
 ```sh
-# use --desktop, --vps, or --wsl
-wget -O tier0.sh https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier0.sh \
-  && chmod +x tier0.sh \
-  && sudo ./tier0.sh --desktop \
-  && rm tier0.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier0.sh) --desktop
 ```
 
 **To Finish client-side SSH config (desktop / WSL Linux versions) after running Tier 1 script, download id_ed25519 and config files. Move them to ~/.ssh. And then correct the permissions for them:**
@@ -115,12 +111,7 @@ This is **strongly recommended for VPS deployments**.
 ### Run Tier 1
 
 ```sh
-# use --desktop, --vps [--ssh-port <port>], or --wsl
-wget -O tier1.sh https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier1.sh \
-  && chmod +x tier1.sh \
-  && ./tier1.sh --desktop \
-  && rm tier1.sh
-
+bash <(curl -fsSL https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier1.sh) --desktop
 ```
 
 ---
@@ -151,10 +142,7 @@ Configure **GNOME runtime state**. This tier assumes:
 ### Run Tier 2
 
 ```sh
-wget -O tier2.sh https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier2.sh \
-  && chmod +x tier2.sh \
-  && ./tier2.sh \
-  && rm tier2.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/AaronWeinberg/init/master/linux/tier2.sh)
 ```
 
 ---
