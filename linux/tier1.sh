@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # Tier 1
 # Explicit, role-based configuration with side effects
@@ -7,29 +6,18 @@
 set -euo pipefail
 
 ### CONFIG ####################################################################
-
 BASE_URL="https://raw.githubusercontent.com/AaronWeinberg/init/master"
 DOTFILES_URL="$BASE_URL/dotfiles/linux"
-
 PRIMARY_USER="aaron"
 DEFAULT_SSH_PORT=22
 SSH_PORT=""
-
 GO_VERSION="1.22.1"
 
 ### LOGGING ###################################################################
-
-log() {
-  echo "[post-bootstrap] $*"
-}
-
-die() {
-  echo "[post-bootstrap] ERROR: $*" >&2
-  exit 1
-}
+log() { echo "[post-bootstrap] $*"; }
+die() { echo "[post-bootstrap] ERROR: $*" >&2; exit 1; }
 
 ### MODE FLAGS ################################################################
-
 MODE_DESKTOP=false
 MODE_VPS=false
 MODE_WSL=false
@@ -50,22 +38,15 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --desktop) MODE_DESKTOP=true ;;
-    --vps)     MODE_VPS=true ;;
-    --wsl)     MODE_WSL=true ;;
+    --vps) MODE_VPS=true ;;
+    --wsl) MODE_WSL=true ;;
     --ssh-port)
       [[ $# -ge 2 ]] || die "--ssh-port requires a value"
       SSH_PORT="$2"
       shift
       ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown argument: $1"
-      usage
-      exit 1
-      ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1"; usage; exit 1 ;;
   esac
   shift
 done
@@ -74,57 +55,32 @@ mode_count=0
 [[ "$MODE_DESKTOP" == true ]] && ((mode_count+=1))
 [[ "$MODE_VPS" == true ]] && ((mode_count+=1))
 [[ "$MODE_WSL" == true ]] && ((mode_count+=1))
-
-[[ "$mode_count" -eq 1 ]] || {
-  usage
-  exit 1
-}
+[[ "$mode_count" -eq 1 ]] || { usage; exit 1; }
 
 if [[ -n "$SSH_PORT" ]]; then
-  [[ "$MODE_VPS" == true ]] ||
-    die "--ssh-port is only valid with --vps"
-
-  [[ "$SSH_PORT" =~ ^[0-9]+$ ]] ||
-    die "Invalid SSH port: $SSH_PORT"
-
-  (( SSH_PORT >= 1 && SSH_PORT <= 65535 )) ||
-    die "SSH port must be between 1 and 65535"
+  [[ "$MODE_VPS" == true ]] || die "--ssh-port is only valid with --vps"
+  [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || die "Invalid SSH port: $SSH_PORT"
+  (( SSH_PORT >= 1 && SSH_PORT <= 65535 )) || die "SSH port must be between 1 and 65535"
 fi
 
 ### PLATFORM ##################################################################
-
 detect_platform() {
   [[ -r /etc/os-release ]] || die "Cannot identify operating system"
-
   # shellcheck disable=SC1091
   source /etc/os-release
 
   case "$ID" in
-    ubuntu)
-      DISTRO="ubuntu"
-      ;;
-    fedora)
-      DISTRO="fedora"
-      ;;
-    *)
-      die "Unsupported distribution: $ID (Ubuntu and Fedora are supported)"
-      ;;
+    ubuntu) DISTRO="ubuntu" ;;
+    fedora) DISTRO="fedora" ;;
+    *) die "Unsupported distribution: $ID (Ubuntu and Fedora are supported)" ;;
   esac
 
   ARCH="$(uname -m)"
-
   case "$ARCH" in
-    x86_64)
-      GO_ARCH="amd64"
-      ;;
-    aarch64)
-      GO_ARCH="arm64"
-      ;;
-    *)
-      die "Unsupported Go architecture: $ARCH"
-      ;;
+    x86_64) GO_ARCH="amd64" ;;
+    aarch64) GO_ARCH="arm64" ;;
+    *) die "Unsupported Go architecture: $ARCH" ;;
   esac
-
   GO_TARBALL="go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
 
   log "Detected ${PRETTY_NAME:-$ID}"
@@ -132,42 +88,24 @@ detect_platform() {
 }
 
 require_root_privileges() {
-  command -v sudo >/dev/null 2>&1 ||
-    die "sudo is required"
-
+  command -v sudo >/dev/null 2>&1 || die "sudo is required"
   sudo -v
 }
 
 ### IDENTITY FAILSAFE #########################################################
-
 fail_if_wrong_user() {
   local current
   current="$(id -un)"
-
-  if [[ "$current" != "$PRIMARY_USER" ]]; then
-    die "Must be run as '$PRIMARY_USER' (current: $current)"
-  fi
+  [[ "$current" == "$PRIMARY_USER" ]] || die "Must be run as '$PRIMARY_USER' (current: $current)"
 }
 
 ensure_no_cloud_users() {
-  local candidates=(
-    debian
-    ubuntu
-    ec2-user
-    fedora
-    rocky
-    almalinux
-    oracle
-    centos
-    admin
-  )
-
+  local candidates=(debian ubuntu ec2-user fedora rocky almalinux oracle centos admin)
   local current
   current="$(id -un)"
 
   for user in "${candidates[@]}"; do
     [[ "$user" == "$current" ]] && continue
-
     if id "$user" &>/dev/null; then
       die "Cloud user '$user' still exists. Tier-1 may not have completed successfully."
     fi
@@ -175,65 +113,50 @@ ensure_no_cloud_users() {
 }
 
 ### PACKAGE MANAGEMENT #######################################################
-
 pkg_install() {
   case "$DISTRO" in
-    ubuntu)
-      sudo apt-get install -y "$@"
-      ;;
-    fedora)
-      sudo dnf install -y "$@"
-      ;;
+    ubuntu) sudo apt-get install -y "$@" ;;
+    fedora) sudo dnf install -y "$@" ;;
   esac
 }
 
 pkg_update() {
   case "$DISTRO" in
-    ubuntu)
-      sudo apt-get update
-      ;;
-    fedora)
-      sudo dnf makecache
-      ;;
+    ubuntu) sudo apt-get update ;;
+    fedora) sudo dnf makecache ;;
   esac
 }
 
 ### HELIX #####################################################################
-
 install_helix() {
   command -v hx >/dev/null 2>&1 && return
-
   log "Installing Helix editor"
   pkg_install helix
 }
 
 ### GO ########################################################################
-
 install_go() {
-  command -v go >/dev/null 2>&1 && return
-
-  log "Installing Go ${GO_VERSION}"
+  if command -v go >/dev/null 2>&1; then
+    local installed
+    installed="$(go version | awk '{print $3}')"
+    [[ "$installed" == "go${GO_VERSION}" ]] && return
+    log "Replacing Go installation ($installed) with Go ${GO_VERSION}"
+  else
+    log "Installing Go ${GO_VERSION}"
+  fi
 
   local tmp
   tmp="$(mktemp -d)"
-
-  curl -fsSL \
-    "https://go.dev/dl/${GO_TARBALL}" \
-    -o "$tmp/$GO_TARBALL"
-
+  curl -fsSL "https://go.dev/dl/${GO_TARBALL}" -o "$tmp/$GO_TARBALL"
   sudo rm -rf /usr/local/go
   sudo tar -C /usr/local -xzf "$tmp/$GO_TARBALL"
-
   rm -rf "$tmp"
-
-  log "Go installed"
+  log "Go ${GO_VERSION} installed"
 }
 
 ### SSH HARDENING #############################################################
-
 ssh_hardening() {
   log "Applying SSH hardening"
-
   pkg_install openssh-server
 
   local port_changed=false
@@ -241,10 +164,7 @@ ssh_hardening() {
 
   if [[ -n "$SSH_PORT" ]]; then
     log "Setting SSH port to $SSH_PORT"
-
-    echo "Port $SSH_PORT" |
-      sudo tee "$port_conf" >/dev/null
-
+    echo "Port $SSH_PORT" | sudo tee "$port_conf" >/dev/null
     sudo chmod 644 "$port_conf"
 
     case "$DISTRO" in
@@ -255,103 +175,76 @@ ssh_hardening() {
       fedora)
         pkg_install firewalld
         sudo systemctl enable --now firewalld
-        sudo firewall-cmd --permanent \
-          --add-port="${SSH_PORT}/tcp"
+        sudo firewall-cmd --permanent --add-port="${SSH_PORT}/tcp"
         sudo firewall-cmd --reload
         ;;
     esac
-
     port_changed=true
   else
     log "No --ssh-port provided; leaving SSH port unchanged"
   fi
 
-  # Validate before restarting.
   sudo sshd -t
 
   if [[ "$port_changed" == true ]]; then
     echo
     echo "SSH port changed to ${SSH_PORT}"
     echo "Your current session may disconnect."
-    echo
     echo "Reconnect using:"
     echo "  ssh -p ${SSH_PORT} ${PRIMARY_USER}@$(hostname -I | awk '{print $1}')"
     echo
-  fi
 
-  if [[ "$port_changed" == true ]]; then
     case "$DISTRO" in
-      ubuntu)
-        sudo systemctl restart ssh
-        ;;
-      fedora)
-        sudo systemctl restart sshd
-        ;;
+      ubuntu) sudo systemctl restart ssh ;;
+      fedora) sudo systemctl restart sshd ;;
     esac
   fi
 
   local effective_port
   effective_port="$(sudo sshd -T | awk '/^port / {print $2; exit}')"
-
   log "Effective SSH port: ${effective_port}"
   log "SSH hardening complete"
 }
 
 ### BYOBU #####################################################################
-
 enable_byobu() {
   log "Enabling Byobu"
-
   pkg_install byobu
   byobu-enable
 }
 
 ### BROWSERS ##################################################################
-
 install_chrome() {
   command -v google-chrome >/dev/null 2>&1 && return
-
   log "Installing Google Chrome"
 
   case "$DISTRO" in
     ubuntu)
       sudo install -d -m 0755 /etc/apt/keyrings
-
-      curl -fsSL \
-        https://dl.google.com/linux/linux_signing_key.pub |
-        sudo gpg --dearmor --yes \
-          -o /etc/apt/keyrings/google-linux.gpg
-
+      curl -fsSL https://dl.google.com/linux/linux_signing_key.pub |
+        sudo gpg --dearmor --yes -o /etc/apt/keyrings/google-linux.gpg
       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-linux.gpg] https://dl.google.com/linux/chrome/deb/ stable main" |
         sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
-
       pkg_update
       pkg_install google-chrome-stable
       ;;
     fedora)
-      pkg_install \
-        https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
+      pkg_install https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
       ;;
   esac
 }
 
 install_edge() {
   command -v microsoft-edge >/dev/null 2>&1 && return
-
   log "Installing Microsoft Edge"
 
   case "$DISTRO" in
     ubuntu)
       sudo install -d -m 0755 /etc/apt/keyrings
-
-      curl -fsSL \
-        https://packages.microsoft.com/keys/microsoft.asc |
-        sudo gpg --dearmor --yes \
-          -o /etc/apt/keyrings/microsoft.gpg
-
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc |
+        sudo gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg
       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/edge stable main" |
         sudo tee /etc/apt/sources.list.d/microsoft-edge.list >/dev/null
-
       pkg_update
       pkg_install microsoft-edge-stable
       ;;
@@ -364,114 +257,169 @@ enabled=1
 gpgcheck=1
 gpgkey=https://packages.microsoft.com/keys/microsoft.asc
 EOF
-
       pkg_install microsoft-edge-stable
       ;;
   esac
 }
 
 ### PROTON VPN ################################################################
-
 install_protonvpn() {
-  if command -v protonvpn-app >/dev/null 2>&1; then
-    return
-  fi
-
-  log "Installing Proton VPN"
+  log "Checking Proton VPN installation"
 
   case "$DISTRO" in
     ubuntu)
+      if dpkg-query -W -f='${Status}' proton-vpn-gnome-desktop 2>/dev/null |
+         grep -q "install ok installed"; then
+        return
+      fi
+
       local tmp
       tmp="$(mktemp -d)"
-
       curl -fsSL \
         https://repo.protonvpn.com/debian/dists/stable/main/binary-all/protonvpn-stable-release_1.0.10_all.deb \
         -o "$tmp/protonvpn-release.deb"
-
       sudo dpkg -i "$tmp/protonvpn-release.deb"
       rm -rf "$tmp"
 
       pkg_update
-
-      pkg_install \
-        proton-vpn-gnome-desktop \
-        wireguard \
-        wireguard-tools \
-        network-manager-wireguard
+      pkg_install proton-vpn-gnome-desktop wireguard wireguard-tools network-manager-wireguard
       ;;
     fedora)
+      rpm -q proton-vpn-gnome-desktop &>/dev/null && return
+
       local fedora_version
       fedora_version="$(rpm -E %fedora)"
-
       local tmp
       tmp="$(mktemp -d)"
-
       local release_rpm="protonvpn-stable-release-1.0.5-1.noarch.rpm"
       local release_url="https://repo.protonvpn.com/fedora-${fedora_version}-stable/protonvpn-stable-release/${release_rpm}"
 
       curl -fsSL "$release_url" -o "$tmp/$release_rpm"
-
       sudo dnf install -y "$tmp/$release_rpm"
       rm -rf "$tmp"
 
       sudo dnf check-update --refresh || true
-
-      # Required by Proton VPN's split-tunneling daemon on Fedora
-      pkg_install clang-libs
-      pkg_install proton-vpn-gnome-desktop
+      # Required by Proton VPN's split-tunneling daemon on Fedora.
+      pkg_install clang-libs proton-vpn-gnome-desktop
       ;;
   esac
 }
 
 ### STEAM #####################################################################
-
 install_steam() {
-  command -v steam >/dev/null 2>&1 && return
+  if command -v steam >/dev/null 2>&1; then
+    log "Steam is already installed"
+    return
+  fi
 
   log "Installing Steam"
-
   case "$DISTRO" in
     ubuntu)
       if ! dpkg --print-foreign-architectures | grep -qx i386; then
         sudo dpkg --add-architecture i386
       fi
-
       pkg_update
       pkg_install steam-installer
       ;;
     fedora)
       local release
       release="$(rpm -E %fedora)"
-
       pkg_install \
         "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${release}.noarch.rpm" \
         "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${release}.noarch.rpm"
-
       sudo dnf makecache
       pkg_install steam
       ;;
   esac
 }
 
-### GNOME EXTENSIONS ##########################################################
+### FLATPAK ###################################################################
+configure_flathub() {
+  if ! command -v flatpak >/dev/null 2>&1; then
+    log "Installing Flatpak"
+    pkg_install flatpak
+  fi
 
-install_gnome_extensions() {
-  log "Installing GNOME extension tools and dependencies"
+  log "Ensuring the Flathub system repository is configured"
+  sudo flatpak remote-add --system --if-not-exists \
+    flathub https://flathub.org/repo/flathub.flatpakrepo
+}
 
+install_flatpak_app() {
+  local app_id="$1"
+  local app_name="$2"
+
+  if flatpak info --system "$app_id" &>/dev/null; then
+    log "$app_name is already installed"
+    return
+  fi
+
+  log "Installing $app_name from Flathub"
+  sudo flatpak install --system --noninteractive -y flathub "$app_id"
+}
+
+install_obsidian() {
+  install_flatpak_app "md.obsidian.Obsidian" "Obsidian"
+}
+
+install_extension_manager() {
+  install_flatpak_app "com.mattjakeman.ExtensionManager" "GNOME Extension Manager"
+}
+
+### VISUAL STUDIO CODE ########################################################
+install_vscode() {
+  if command -v code >/dev/null 2>&1; then
+    log "Visual Studio Code is already installed"
+    return
+  fi
+
+  log "Installing Visual Studio Code"
   case "$DISTRO" in
     ubuntu)
-      pkg_install gnome-shell-extension-manager curl jq
+      sudo install -d -m 0755 /etc/apt/keyrings
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc |
+        sudo gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg
+      sudo chmod 644 /etc/apt/keyrings/microsoft.gpg
+
+      local arch
+      arch="$(dpkg --print-architecture)"
+      cat <<EOF | sudo tee /etc/apt/sources.list.d/vscode.sources >/dev/null
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures: ${arch}
+Signed-By: /etc/apt/keyrings/microsoft.gpg
+EOF
+      pkg_update
+      pkg_install code
       ;;
     fedora)
-      pkg_install gnome-extensions-app curl jq
+      sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+      sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'EOF'
+[code]
+name=Visual Studio Code
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+enabled=1
+autorefresh=1
+type=rpm-md
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+EOF
+      sudo dnf makecache
+      pkg_install code
       ;;
   esac
+}
 
-  command -v gnome-shell >/dev/null 2>&1 ||
-    die "GNOME Shell is not installed"
+### GNOME EXTENSIONS ##########################################################
+install_gnome_extensions() {
+  log "Installing selected GNOME Shell extensions"
 
-  command -v gnome-extensions >/dev/null 2>&1 ||
-    die "gnome-extensions command is unavailable"
+  command -v gnome-shell >/dev/null 2>&1 || die "GNOME Shell is not installed"
+  command -v gnome-extensions >/dev/null 2>&1 || die "gnome-extensions command is unavailable"
+
+  pkg_install curl jq
 
   local uuids=(
     "autohide-battery@sitnik.ru"
@@ -492,31 +440,29 @@ install_gnome_extensions() {
     info="$(curl -fsSL \
       "https://extensions.gnome.org/extension-info/?uuid=$uuid&shell_version=$shell_version" || true)"
 
-    [[ -n "$info" ]] || continue
+    if [[ -z "$info" ]]; then
+      log "Could not retrieve extension metadata for $uuid"
+      continue
+    fi
 
     local download_path
     download_path="$(jq -r '.download_url // empty' <<< "$info")"
 
-    [[ -n "$download_path" ]] || {
-      log "No compatible download found for $uuid"
+    if [[ -z "$download_path" ]]; then
+      log "No compatible download found for $uuid on GNOME $shell_version"
       continue
-    }
+    fi
 
     local tmp
     tmp="$(mktemp)"
-
-    if curl -fsSL \
-      "https://extensions.gnome.org${download_path}" \
-      -o "$tmp"; then
-      gnome-extensions install --force "$tmp" || true
+    if curl -fsSL "https://extensions.gnome.org${download_path}" -o "$tmp"; then
+      gnome-extensions install --force "$tmp" || log "Could not install $uuid"
     fi
-
     rm -f "$tmp"
   done
 }
 
 ### MAIN ######################################################################
-
 main() {
   detect_platform
   require_root_privileges
@@ -524,7 +470,6 @@ main() {
   ensure_no_cloud_users
 
   log "Starting Tier-1 post-bootstrap"
-
   install_helix
 
   if [[ "$MODE_WSL" == true ]]; then
@@ -549,6 +494,12 @@ main() {
       install_edge
       install_protonvpn
       install_steam
+
+      configure_flathub
+      install_obsidian
+      install_extension_manager
+
+      install_vscode
       install_gnome_extensions
     else
       log "No graphical session detected; skipping desktop applications"
