@@ -1,0 +1,40 @@
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+
+# Private keys, certificates, and credential exports
+*.key
+*.pem
+*.p12
+*.pfx
+*.p7b
+*.p7c
+*.p8
+*.jks
+*.keystore
+*.kdbx
+*.age
+*.gpg
+*.asc
+
+# VPN and tunnel configurations (keep credentials outside the repository)
+*.ovpn
+*.wg
+*.wg.conf
+wireguard/
+vpn/
+secrets/
+private/
+
+# Local application and machine-specific state
+*.local
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
