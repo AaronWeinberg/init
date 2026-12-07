@@ -262,116 +262,6 @@ EOF
   esac
 }
 
-### PROTON VPN ################################################################
-
-install_protonvpn() {
-  log "Installing / configuring Proton VPN"
-
-  if ! command -v protonvpn >/dev/null 2>&1; then
-    case "$DISTRO" in
-      ubuntu)
-        local tmp
-        tmp="$(mktemp -d)"
-
-        curl -fsSL \
-          https://repo.protonvpn.com/debian/dists/stable/main/binary-all/protonvpn-stable-release_1.0.10_all.deb \
-          -o "$tmp/protonvpn-release.deb"
-
-        sudo dpkg -i "$tmp/protonvpn-release.deb"
-        rm -rf "$tmp"
-
-        pkg_update
-
-        pkg_install \
-          proton-vpn-gnome-desktop \
-          wireguard \
-          wireguard-tools \
-          network-manager-wireguard
-        ;;
-
-      fedora)
-        local fedora_version
-        fedora_version="$(rpm -E %fedora)"
-
-        local tmp
-        tmp="$(mktemp -d)"
-        local release_rpm="protonvpn-stable-release-1.0.5-1.noarch.rpm"
-        local release_url="https://repo.protonvpn.com/fedora-${fedora_version}-stable/protonvpn-stable-release/${release_rpm}"
-
-        curl -fsSL "$release_url" -o "$tmp/$release_rpm"
-
-        sudo dnf install -y "$tmp/$release_rpm"
-        rm -rf "$tmp"
-
-        sudo dnf check-update --refresh || true
-
-        pkg_install clang-libs
-        pkg_install proton-vpn-gnome-desktop
-        ;;
-    esac
-  else
-    log "Proton VPN CLI already installed"
-  fi
-
-  command -v protonvpn >/dev/null 2>&1 ||
-    die "Proton VPN CLI installation failed"
-
-  configure_protonvpn_autoconnect
-}
-
-configure_protonvpn_autoconnect() {
-  log "Configuring Proton VPN automatic connection"
-
-  local bin_dir="$HOME/.local/bin"
-  local systemd_dir="$HOME/.config/systemd/user"
-
-  mkdir -p "$bin_dir" "$systemd_dir"
-
-  cat > "$bin_dir/protonvpn-keepalive" <<'EOF'
-#!/usr/bin/env bash
-
-set -u
-
-PROTONVPN_BIN="$(command -v protonvpn)" || exit 1
-
-# Allow desktop networking to initialize.
-sleep 10
-
-while true; do
-  status="$("$PROTONVPN_BIN" status 2>&1 || true)"
-
-  if ! grep -Eiq '^Status:[[:space:]]*Connected' <<< "$status"; then
-    echo "Proton VPN disconnected. Attempting reconnection..."
-    "$PROTONVPN_BIN" connect || true
-  fi
-
-  sleep 60
-done
-EOF
-
-  chmod 755 "$bin_dir/protonvpn-keepalive"
-
-  cat > "$systemd_dir/protonvpn-connect.service" <<'EOF'
-[Unit]
-Description=Proton VPN Automatic Connection Monitor
-After=default.target
-
-[Service]
-Type=simple
-ExecStart=%h/.local/bin/protonvpn-keepalive
-Restart=always
-RestartSec=15
-
-[Install]
-WantedBy=default.target
-EOF
-
-  systemctl --user daemon-reload
-  systemctl --user enable --now protonvpn-connect.service
-
-  log "Proton VPN automatic connection enabled"
-}
-
 ### STEAM #####################################################################
 install_steam() {
   if command -v steam >/dev/null 2>&1; then
@@ -559,7 +449,6 @@ main() {
     if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
       install_chrome
       install_edge
-      install_protonvpn
       install_steam
 
       configure_flathub
