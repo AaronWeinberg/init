@@ -62,8 +62,9 @@ update() {
 
     fedora)
       echo "📦 Checking for Fedora updates..."
-      sudo dnf upgrade --refresh -y &&
-        sudo dnf autoremove -y
+      sudo dnf upgrade --refresh -y --quiet
+      echo "📦 Autoremoving..."
+      sudo dnf autoremove -y
       ;;
 
     *)
